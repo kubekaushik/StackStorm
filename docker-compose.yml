@@ -1,0 +1,88 @@
+version: "3.9"
+
+services:
+
+  # MySQL (db01)
+  mysql:
+    image: mysql:8.0
+    container_name: stackstorm-db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: appdb
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      backend:
+        ipv4_address: 192.168.56.25
+
+  # Memcached (mc01)
+  memcached:
+    image: memcached:alpine
+    container_name: stackstorm-mc
+    ports:
+      - "11211:11211"
+    networks:
+      backend:
+        ipv4_address: 192.168.56.24
+
+  # RabbitMQ (rmq01)
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: stackstorm-rmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      backend:
+        ipv4_address: 192.168.56.23
+
+  # Tomcat + Maven (app01)
+  tomcat:
+    image: maven:3.9.4-eclipse-temurin-17
+    container_name: stackstorm-app
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./tomcat/webapps:/usr/local/tomcat/webapps
+      - ./tomcat/project:/usr/src/app
+    working_dir: /usr/src/app
+    command: >
+      bash -c "
+      mvn clean package &&
+      cp target/*.war /usr/local/tomcat/webapps/ &&
+      catalina.sh run
+      "
+    networks:
+      backend:
+        ipv4_address: 192.168.56.22
+
+  # Nginx (web01)
+  nginx:
+    image: nginx:stable
+    container_name: stackstorm-web
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+    depends_on:
+      - tomcat
+    networks:
+      backend:
+        ipv4_address: 192.168.56.21
+
+networks:
+  backend:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.56.0/24
+
+volumes:
+  mysql-data:

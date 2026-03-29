@@ -1,0 +1,11 @@
+# IDE files
+.vscode/
+.idea/
+*.iml
+
+# Docker volumes
+mysql-data/
+
+# Logs
+*.log
+*.tmp
